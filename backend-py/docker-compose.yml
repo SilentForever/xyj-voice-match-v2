@@ -1,0 +1,16 @@
+version: "3.8"
+services:
+  api:
+    build: .
+    container_name: xyj-api
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    env_file: .env
+    volumes:
+      - ./data:/app/data
+    deploy:
+      resources:
+        limits:
+          cpus: "3.5"
+          memory: 3500M

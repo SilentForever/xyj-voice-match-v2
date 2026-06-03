@@ -1,6 +1,24 @@
+# Node / JS
 node_modules/
+dist/
 .next/
 out/
+*.log
 .env
 .env.local
-*.log
+
+# Python (for backend-py reference)
+__pycache__/
+*.pyc
+.vscode/
+
+# Data & local
+data/
+tmp/
+
+# Doc files (keep in docs only)
+*.docx
+
+# OS files
+.DS_Store
+Thumbs.db

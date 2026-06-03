@@ -1,0 +1,9 @@
+fastapi>=0.115.5
+uvicorn[standard]>=0.32.0
+python-multipart>=0.0.12
+SQLAlchemy>=2.0.36
+pydantic>=2.9.2
+pydantic-settings>=2.6.1
+numpy>=2.0.0
+python-dotenv>=1.0.1
+# librosa / soundfile 3.14 wheel 暂不一定有，先用 latest；funasr/torch 另作可选项
