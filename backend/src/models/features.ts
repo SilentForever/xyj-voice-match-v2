@@ -1,5 +1,6 @@
 // 声学特征（Node 纯 JS 等价于 librosa 的 rms / zcr / pyin / centroid / mfcc）
 import { decodeWav, type DecodedAudio } from "./wav.js";
+import { config } from "../core/config.js";
 
 export interface Features {
   rms: number;
@@ -23,18 +24,16 @@ function zcr(samples: Float32Array): number {
   return c / (samples.length - 1);
 }
 
-// 自相关法估算基频 F0（简化 YIN）
+// 自相关法估算基频 F0（简化 YIN，适配 2C2G）
 function estimateF0(samples: Float32Array, sr: number): number {
   const minHz = 70;
   const maxHz = 500;
   const minLag = Math.floor(sr / maxHz);
   const maxLag = Math.floor(sr / minHz);
-  const buf = samples.subarray(0, Math.min(samples.length, sr * 2));
+  const buf = samples.subarray(0, Math.min(samples.length, Math.floor(sr * config.fftDurationSeconds)));
   const N = buf.length;
   if (N < maxLag * 2) return 0;
 
-  // 计算每个 lag 的差分函数 d(tau) = sum (x[i] - x[i+tau])^2
-  // 累积差分函数 CMN
   const tauMin = minLag;
   const tauMax = Math.min(maxLag, Math.floor(N / 2));
   const d = new Float32Array(tauMax + 1);
@@ -46,7 +45,6 @@ function estimateF0(samples: Float32Array, sr: number): number {
     }
     d[tau] = sum;
   }
-  // 找 d 的局部极小
   let bestTau = 0;
   let bestVal = Infinity;
   for (let tau = tauMin + 1; tau < tauMax; tau++) {
@@ -62,7 +60,6 @@ function estimateF0(samples: Float32Array, sr: number): number {
 // FFT（迭代版 Cooley-Tukey, 2 的幂长度）
 function fftPow2(re: Float64Array, im: Float64Array): void {
   const N = re.length;
-  // bit reversal
   let j = 0;
   for (let i = 1; i < N; i++) {
     let bit = N >> 1;
@@ -142,35 +139,33 @@ function extract(audio: DecodedAudio): Features {
   const _zcr = zcr(samples);
   const _f0 = estimateF0(samples, sampleRate);
 
-  // FFT
-  const N = nextPow2(Math.min(samples.length, sampleRate * 2));
-  const win = hannWindow(N);
-  const re = new Float64Array(N);
-  const im = new Float64Array(N);
-  const start = Math.max(0, Math.floor(samples.length / 2 - N / 2));
-  for (let i = 0; i < N; i++) {
+  const fftN = nextPow2(Math.min(samples.length, Math.floor(sampleRate * config.fftDurationSeconds)));
+  const win = hannWindow(fftN);
+  const re = new Float64Array(fftN);
+  const im = new Float64Array(fftN);
+  const start = Math.max(0, Math.floor(samples.length / 2 - fftN / 2));
+  for (let i = 0; i < fftN; i++) {
     re[i] = (start + i < samples.length ? samples[start + i] : 0) * win[i];
   }
   fftPow2(re, im);
-  const mag = new Float64Array(N / 2 + 1);
+  const mag = new Float64Array(fftN / 2 + 1);
   let centroidSum = 0, magSum = 0;
-  for (let k = 0; k <= N / 2; k++) {
+  for (let k = 0; k <= fftN / 2; k++) {
     const m = Math.sqrt(re[k] * re[k] + im[k] * im[k]);
     mag[k] = m;
     centroidSum += k * m;
     magSum += m;
   }
-  const centroid = magSum > 0 ? (centroidSum / magSum) * (sampleRate / N) : 0;
+  const centroid = magSum > 0 ? (centroidSum / magSum) * (sampleRate / fftN) : 0;
 
-  // MFCC 13
-  const mfb = melFilterBank(26, N, sampleRate);
+  const mfb = melFilterBank(config.mfccNumFilters, fftN, sampleRate);
   const melE = mfb.weights.map((w) => {
     let s = 0;
     for (let k = 0; k < w.length; k++) s += w[k] * mag[k];
     return Math.log(Math.max(s, 1e-10));
   });
   const dctRes = dct(Float64Array.from(melE));
-  const mfcc = new Array(13).fill(0).map((_, i) => dctRes[i]);
+  const mfcc = new Array(config.mfccNumCoeffs).fill(0).map((_, i) => dctRes[i]);
 
   return {
     rms: _rms,

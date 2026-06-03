@@ -1,0 +1,28 @@
+version: '3.8'
+services:
+  backend:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      - PORT=8000
+      - HOST=0.0.0.0
+      - INFERENCE_BACKEND=mock
+      - ADMIN_USER=admin
+      - ADMIN_PASS=admin123
+      - CORS_ORIGINS=*
+      - RATE_LIMIT_SECONDS=60
+      - MAX_AUDIO_SECONDS=7
+      - MAX_AUDIO_BYTES=4194304
+    volumes:
+      - ./data:/app/data
+    restart: unless-stopped
+    # 2C2G 资源限制
+    deploy:
+      resources:
+        limits:
+          cpus: '2.0'
+          memory: 2G
+        reservations:
+          cpus: '1.0'
+          memory: 1G

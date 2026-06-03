@@ -1,155 +1,76 @@
-# 声临其境 · 西游记
+# 声临其境·西游记 - 声音匹配系统
 
-一个用于初中信息科技课的网页应用：学生录 5 秒普通话 → 后端推理出 6 维声音特征 → 用 Jaccard 相似系数匹配《西游记》角色。
+初中信息技术课综合实训项目：通过声音特征 + Jaccard 相似度匹配《西游记》角色。
 
-- **前端**：Next.js 14 (App Router) + TypeScript + Tailwind (国风 UI)
-- **后端**：FastAPI + SQLite + librosa / Paraformer-small
-- **部署**：前端 Vercel · 后端 腾讯云 4C4G (Docker)
+## 架构
+
+- **前端**：Next.js 14 + Tailwind CSS（国风主题）
+- **后端**：Node.js + Fastify + TypeScript + better-sqlite3
+- **Jaccard 相似度**：纯 TS 实现（适合 2C2G 云服务器）
+- **推理特征**：rms/zcr/f0/spectral_centroid/MFCC-13（纯 JS，无需 Python）
 
 ## 目录结构
 
 ```
-/workspace
-├── docs/superpowers/specs/   设计文档
-├── backend/                  FastAPI 后端
-│   ├── app/
-│   │   ├── main.py
-│   │   ├── core/             配置 / DB / Jaccard / 限流 / seed
-│   │   ├── models/           推理 (librosa / Paraformer / 词表映射)
-│   │   └── routes/           analyze / voices / admin
-│   ├── data/                 SQLite + 录音 (gitignore)
-│   ├── requirements.txt
+.
+├── backend/           # Node.js 后端（生产用）
+│   ├── src/
 │   ├── Dockerfile
-│   └── .env.example
-└── frontend/                 Next.js 前端
-    ├── app/                  page.tsx · admin/page.tsx
-    ├── components/           Recorder / RoleCard
-    ├── lib/api.ts
-    └── .env.example
+│   └── docker-compose.yml
+├── backend-python-reference/  # Python 参考实现（教学用）
+├── frontend/          # Next.js 前端
+├── docs/
+└── README.md
 ```
 
-## 本地开发
+## 2C2G 适配调整
 
-### 1) 后端
+为适应 2 核 2G 云服务器，做了以下优化：
+1. 音频时长限制：10s → 7s
+2. 音频大小限制：8MB → 4MB
+3. FFT 分析窗口：2s → 1.5s
+4. Mel 滤波器：26 → 20
+5. 基频估算只取前 1.5s 音频
+
+## 快速开始
+
+### 后端（Node.js）
 
 ```bash
 cd backend
-pip install -r requirements.txt
-cp .env.example .env
-uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 1
+npm ci
+npm run dev  # 开发
+npm run build && npm start  # 生产
+# 或 Docker
+docker-compose up -d
 ```
 
-首次启动会自动建表 + 注入 28 个音色词表 + 7 个预置角色。
-
-切换到真实模型推理：
-
-```bash
-echo "INFERENCE_BACKEND=real" >> .env
-# 注意：首次会下载 paraformer-zh 模型，约 1GB
-```
-
-### 2) 前端
+### 前端
 
 ```bash
 cd frontend
-cp .env.example .env.local
-# 把 NEXT_PUBLIC_API_BASE 改成后端地址
-npm install
+npm ci
 npm run dev
 ```
 
-访问 `http://localhost:3000`。
+## 预置角色
 
-## API 速查
+1. 孙悟空
+2. 唐僧
+3. 猪八戒
+4. 沙僧
+5. 白龙马
+6. 观音菩萨
+7. 白骨精
 
-| Method | Path | 说明 |
-|---|---|---|
-| GET  | `/api/health` | 健康检查 |
-| GET  | `/api/reference-text` | 固定参考文本 |
-| POST | `/api/analyze` | 录音 → 推理 → 匹配（需 `X-Client-Id` 头） |
-| GET  | `/api/voices` | 公开：角色列表 |
-| GET  | `/api/tags` | 公开：词表 |
-| CRUD | `/api/admin/voices` | Admin (Basic Auth) |
-| GET/POST | `/api/admin/tags` | Admin 词表 |
-| GET | `/api/admin/submissions` | Admin 提交记录 |
+## API
 
-## Admin 鉴权
+- `GET /api/health` 健康检查
+- `GET /api/reference-text` 学生需要念的文本
+- `GET /api/voices` 获取所有角色特征
+- `POST /api/analyze` 录音分析（需 `X-Client-Id`）
+- `GET /api/admin/*` 管理后台（Basic Auth: admin/admin123）
 
-默认账号：`admin / admin123`（修改 `backend/.env` 的 `ADMIN_USER/ADMIN_PASS`）。
+## 许可证
 
-前端在 `/admin` 页面顶部输入即可。
-
-## 部署
-
-### 前端 (Vercel)
-
-```bash
-cd frontend
-vercel --prod
-# 环境变量：
-#   NEXT_PUBLIC_API_BASE = http://<腾讯云IP>:8000
-```
-
-### 后端 (腾讯云 4C4G)
-
-```bash
-cd backend
-# 1) 安装 docker / docker-compose
-# 2) 拷贝项目到 /opt/xyj-backend
-# 3) 创建 .env
-docker compose up -d
-```
-
-`docker-compose.yml`（示例）：
-
-```yaml
-version: "3.8"
-services:
-  api:
-    build: .
-    container_name: xyj-api
-    restart: unless-stopped
-    ports: ["8000:8000"]
-    env_file: .env
-    volumes:
-      - ./data:/app/data
-```
-
-`/etc/nginx/sites-available/xyj`：
-
-```nginx
-server {
-  listen 80;
-  server_name <your-domain-or-ip>;
-  client_max_body_size 10M;
-  location / {
-    proxy_pass http://127.0.0.1:8000;
-    proxy_set_header Host $host;
-    proxy_set_header X-Real-IP $remote_addr;
-    proxy_read_timeout 60s;
-  }
-}
-```
-
-### CORS
-
-后端 `.env`：
-
-```
-CORS_ORIGINS=https://your-vercel-domain.vercel.app
-```
-
-## 资源约束说明（4C4G）
-
-- 单 Uvicorn worker · 串行推理
-- Paraformer-small 约 600 MB + librosa 100 MB
-- 限流：每 client_uuid 60s 1 次
-- 音频硬限 10s / 8MB
-
-## 角色扩展
-
-通过 `/admin` 页面 → 「标签词表」先加新词 → 「角色」新建角色，从下拉里选 6 个特征（响度/音调/音色）。`tag.usage_count` 自动维护。
-
-## 设计文档
-
-[docs/superpowers/specs/2026-06-03-xyj-voice-match-design.md](docs/superpowers/specs/2026-06-03-xyj-voice-match-design.md)
+MIT
