@@ -1,0 +1,94 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* 中文字体（CDN） */
+@import url("https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&family=Noto+Serif+SC:wght@400;600;700&family=ZCOOL+XiaoWei&display=swap");
+
+html, body {
+  margin: 0;
+  padding: 0;
+  font-family: "Noto Serif SC", serif;
+  background: #f4e9d8;
+  color: #1b1b2f;
+}
+
+body {
+  background-image:
+    radial-gradient(rgba(201, 48, 44, 0.06) 1px, transparent 1px),
+    radial-gradient(rgba(232, 185, 107, 0.05) 1px, transparent 1px);
+  background-size: 24px 24px, 32px 32px;
+  background-position: 0 0, 12px 16px;
+  min-height: 100vh;
+}
+
+/* 卷轴展开 */
+.scroll-edge {
+  background: linear-gradient(180deg, #8a4a26 0%, #b06a3d 50%, #8a4a26 100%);
+  border-radius: 6px;
+}
+
+/* 鎏金描边 */
+.gold-border {
+  border: 2px solid #e8b96b;
+  box-shadow:
+    0 0 0 1px rgba(232, 185, 107, 0.3),
+    0 0 24px rgba(232, 185, 107, 0.45),
+    inset 0 0 16px rgba(232, 185, 107, 0.18);
+}
+
+.gold-glow {
+  position: relative;
+}
+.gold-glow::after {
+  content: "";
+  position: absolute;
+  inset: -6px;
+  border-radius: 14px;
+  background: radial-gradient(closest-side, rgba(232, 185, 107, 0.35), transparent 70%);
+  z-index: -1;
+  filter: blur(10px);
+}
+
+/* 朱砂印章 */
+.seal {
+  display: inline-block;
+  padding: 4px 10px;
+  background: #c9302c;
+  color: #f4e9d8;
+  font-family: "ZCOOL XiaoWei", serif;
+  border-radius: 4px;
+  letter-spacing: 2px;
+  box-shadow: 0 2px 0 #8a1f1c;
+}
+
+/* 卡片入场 */
+.card-enter {
+  opacity: 0;
+  transform: translateY(20px);
+  animation: cardEnter 700ms ease-out forwards;
+}
+@keyframes cardEnter {
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* 翻牌 */
+.flip-card {
+  perspective: 1000px;
+}
+.flip-inner {
+  transition: transform 600ms cubic-bezier(0.4, 0, 0.2, 1);
+  transform-style: preserve-3d;
+  position: relative;
+}
+.flip-inner.flipped {
+  transform: rotateY(180deg);
+}
+.flip-face {
+  backface-visibility: hidden;
+}
+.flip-back {
+  position: absolute;
+  inset: 0;
+  transform: rotateY(180deg);
+}

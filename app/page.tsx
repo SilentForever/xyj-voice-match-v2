@@ -1,0 +1,160 @@
+"use client";
+import { useEffect, useState } from "react";
+import { analyze, getOrCreateClientId, getReferenceText, AnalyzeResult } from "@/lib/api";
+import Recorder from "@/components/Recorder";
+import RoleCard from "@/components/RoleCard";
+
+type Phase = "idle" | "ready" | "recording" | "uploading" | "analyzing" | "done" | "error";
+
+const REC_MS = 5000;
+
+export default function Home() {
+  const [phase, setPhase] = useState<Phase>("ready");
+  const [text, setText] = useState<string>("");
+  const [error, setError] = useState<string>("");
+  const [result, setResult] = useState<AnalyzeResult | null>(null);
+
+  useEffect(() => {
+    getReferenceText().then(setText).catch(() => setText("（无法加载参考文本）"));
+  }, []);
+
+  async function onStart() {
+    setError("");
+    setResult(null);
+    setPhase("recording");
+  }
+
+  async function onRecorded(blob: Blob) {
+    setPhase("uploading");
+    setPhase("analyzing");
+    try {
+      const cid = getOrCreateClientId();
+      const r = await analyze(blob, cid);
+      setResult(r);
+      setPhase("done");
+    } catch (e: any) {
+      const code = e?.message || "未知错误";
+      const map: Record<string, string> = {
+        silent: "录音太安静，请大声一点再试一次。",
+        text_mismatch: "和参考文本不太一样，请按文本朗读。",
+        rate_limited: "60 秒内已提交过，请稍候。",
+        no_client_id: "客户端未就绪，请刷新重试。",
+      };
+      setError(map[code] || `请求失败：${code}`);
+      setPhase("error");
+    }
+  }
+
+  function onRetry() {
+    setResult(null);
+    setError("");
+    setPhase("ready");
+  }
+
+  return (
+    <main className="relative max-w-3xl mx-auto px-4 py-8 sm:py-12">
+      {/* 远山背景 */}
+      <img src="/clouds.svg" alt="" className="pointer-events-none fixed inset-x-0 bottom-0 w-full opacity-90" />
+
+      {/* 卷轴标题 */}
+      <div className="relative h-32 sm:h-40 mb-8">
+        <img src="/scroll.svg" alt="" className="absolute inset-0 w-full h-full animate-scroll-unfurl" />
+        <div className="absolute inset-0 flex flex-col items-center justify-center">
+          <h1 className="font-brush text-3xl sm:text-5xl text-vermilion tracking-widest">
+            声临其境 · 西游记
+          </h1>
+          <p className="font-seal text-ink/70 text-sm sm:text-base mt-1">开口即知 · 谁是你命中角色</p>
+        </div>
+      </div>
+
+      {/* 固定文本 */}
+      <section className="bg-rice/70 border border-gold/40 rounded-xl p-4 sm:p-6 mb-6 shadow-sm">
+        <div className="flex items-center gap-2 mb-2">
+          <span className="seal text-xs">第一步</span>
+          <span className="font-seal text-ink/70 text-sm">请开金口，念出下面这段话</span>
+        </div>
+        <p className="font-serif text-lg sm:text-xl text-ink leading-loose">{text}</p>
+      </section>
+
+      {/* 录音区 */}
+      <section className="bg-rice/70 border border-vermilion/30 rounded-xl p-4 sm:p-6 mb-6 shadow-sm">
+        <div className="flex items-center gap-2 mb-3">
+          <span className="seal text-xs">第二步</span>
+          <span className="font-seal text-ink/70 text-sm">按下开始 · 朗读 5 秒</span>
+        </div>
+
+        {phase === "ready" && (
+          <div className="flex justify-center py-4">
+            <button
+              onClick={onStart}
+              className="px-8 py-4 rounded-full bg-vermilion text-rice font-brush text-2xl shadow-lg hover:shadow-xl hover:scale-105 active:scale-95 transition-all"
+            >
+              请 开 金 口
+            </button>
+          </div>
+        )}
+
+        {(phase === "recording" || phase === "uploading" || phase === "analyzing") && (
+          <Recorder active={phase === "recording"} durationMs={REC_MS} onDone={onRecorded} onError={(m) => { setError(m); setPhase("error"); }} />
+        )}
+
+        {phase === "analyzing" && (
+          <div className="flex flex-col items-center mt-4 gap-2">
+            <div className="w-10 h-10 rounded-full border-4 border-gold border-t-vermilion animate-spin-slow" />
+            <div className="text-vermilion font-seal">AI 鉴声中…</div>
+          </div>
+        )}
+
+        {phase === "done" && result && (
+          <div className="mt-2">
+            <div className="flex items-center gap-2 mb-3">
+              <span className="seal text-xs">第三步</span>
+              <span className="font-seal text-ink/70 text-sm">你的声音特征</span>
+            </div>
+            <div className="flex flex-wrap gap-2 mb-4">
+              {result.features.map((f, i) => (
+                <span
+                  key={i}
+                  className="px-3 py-1 rounded-full bg-vermilion/10 text-vermilion font-seal border border-vermilion/30 text-sm"
+                >
+                  {f}
+                </span>
+              ))}
+            </div>
+
+            <div className="flex items-center gap-2 mb-3">
+              <span className="seal text-xs">第四步</span>
+              <span className="font-seal text-ink/70 text-sm">最匹配的角色</span>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {result.scores.slice(0, 4).map((s, i) => (
+                <RoleCard key={s.role_id} entry={s} rank={i + 1} total={result.scores.length} top={i === 0} />
+              ))}
+            </div>
+
+            <div className="flex justify-center mt-6">
+              <button
+                onClick={onRetry}
+                className="px-6 py-2 rounded-full border-2 border-vermilion text-vermilion font-seal hover:bg-vermilion hover:text-rice transition-all"
+              >
+                再 试 一 次
+              </button>
+            </div>
+          </div>
+        )}
+
+        {phase === "error" && (
+          <div className="mt-2 p-4 rounded-lg bg-vermilion/10 border border-vermilion/30 text-vermilion">
+            <div className="font-seal mb-2">出了点小问题</div>
+            <div className="text-sm">{error}</div>
+            <button onClick={onRetry} className="mt-3 px-4 py-1.5 rounded-full bg-vermilion text-rice font-seal text-sm">再来一次</button>
+          </div>
+        )}
+      </section>
+
+      <footer className="text-center text-ink/40 text-xs mt-12 font-seal">
+        声临其境 · 西游记 · 教学演示项目
+      </footer>
+    </main>
+  );
+}
