@@ -1,6 +1,8 @@
 "use client";
 import { useEffect, useState } from "react";
-import { analyze, getOrCreateClientId, getReferenceText, AnalyzeResult } from "@/lib/api";
+import { analyze, getOrCreateClientId, getReferenceText, getVoices } from "@/lib/api";
+import { matchAll } from "@/lib/jaccard";
+import type { ScoreEntry } from "@/lib/jaccard";
 import Recorder from "@/components/Recorder";
 import RoleCard from "@/components/RoleCard";
 
@@ -12,7 +14,8 @@ export default function Home() {
   const [phase, setPhase] = useState<Phase>("ready");
   const [text, setText] = useState<string>("");
   const [error, setError] = useState<string>("");
-  const [result, setResult] = useState<AnalyzeResult | null>(null);
+  const [features, setFeatures] = useState<string[]>([]);
+  const [scores, setScores] = useState<ScoreEntry[]>([]);
 
   useEffect(() => {
     getReferenceText().then(setText).catch(() => setText("（无法加载参考文本）"));
@@ -20,7 +23,8 @@ export default function Home() {
 
   async function onStart() {
     setError("");
-    setResult(null);
+    setFeatures([]);
+    setScores([]);
     setPhase("recording");
   }
 
@@ -29,8 +33,15 @@ export default function Home() {
     setPhase("analyzing");
     try {
       const cid = getOrCreateClientId();
+      // 1. 发给后端，只获取 6 维特征标签
       const r = await analyze(blob, cid);
-      setResult(r);
+      setFeatures(r.features);
+
+      // 2. 前端本地获取所有角色特征，自己算 Jaccard
+      const voices = await getVoices();
+      const ranked = matchAll(r.features, voices);
+      setScores(ranked);
+
       setPhase("done");
     } catch (e: any) {
       const code = e?.message || "未知错误";
@@ -46,7 +57,8 @@ export default function Home() {
   }
 
   function onRetry() {
-    setResult(null);
+    setFeatures([]);
+    setScores([]);
     setError("");
     setPhase("ready");
   }
@@ -105,14 +117,14 @@ export default function Home() {
           </div>
         )}
 
-        {phase === "done" && result && (
+        {phase === "done" && (
           <div className="mt-2">
             <div className="flex items-center gap-2 mb-3">
               <span className="seal text-xs">第三步</span>
               <span className="font-seal text-ink/70 text-sm">你的声音特征</span>
             </div>
             <div className="flex flex-wrap gap-2 mb-4">
-              {result.features.map((f, i) => (
+              {features.map((f, i) => (
                 <span
                   key={i}
                   className="px-3 py-1 rounded-full bg-vermilion/10 text-vermilion font-seal border border-vermilion/30 text-sm"
@@ -127,8 +139,8 @@ export default function Home() {
               <span className="font-seal text-ink/70 text-sm">最匹配的角色</span>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {result.scores.slice(0, 4).map((s, i) => (
-                <RoleCard key={s.role_id} entry={s} rank={i + 1} total={result.scores.length} top={i === 0} />
+              {scores.slice(0, 4).map((s, i) => (
+                <RoleCard key={s.role_id} entry={s} rank={i + 1} total={scores.length} top={i === 0} />
               ))}
             </div>
 

@@ -1,11 +1,10 @@
-// 公开：录音分析
+// 公开：录音分析（只做音频处理，Jaccard 计算移至前端）
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import type { FastifyInstance } from "fastify";
 import { config } from "../core/config.js";
-import { getAllTags, getAllVoices, upsertSubmission } from "../core/db.js";
-import { jaccard, matchAll } from "../core/jaccard.js";
+import { getAllTags, upsertSubmission } from "../core/db.js";
 import { rateLimitAllow } from "../core/limiter.js";
 import { analyzeAudio } from "../models/inference.js";
 import { REFERENCE_TEXT } from "../core/seed-data.js";
@@ -28,13 +27,12 @@ export default async function analyzeRoutes(app: FastifyInstance) {
       try {
         data = await req.file({ limits: { fileSize: config.maxAudioBytes } });
       } catch (e: any) {
-        // multipart 解析失败（未传文件、格式错误等）统一视为 400
         return reply.code(400).send({ detail: { code: "no_audio", message: e?.message || "未收到有效音频" } });
       }
       if (!data) {
         return reply.code(400).send({ detail: { code: "no_audio", message: "未收到音频" } });
       }
-      app.log.info({ filename: data.filename, mimetype: data.mimetype }, "received file");
+
       const ext = path.extname(data.filename || "") || ".webm";
       const fname = `${crypto.randomBytes(12).toString("hex")}${ext}`;
       savedPath = path.join(config.audioDir, fname);
@@ -42,11 +40,10 @@ export default async function analyzeRoutes(app: FastifyInstance) {
       const out = fs.createWriteStream(savedPath);
       await new Promise<void>((resolve, reject) => {
         data.file.pipe(out);
-        data.file.on("end", resolve);
         data.file.on("error", reject);
         out.on("error", reject);
+        out.on("finish", resolve); // 等写入流 flush 到磁盘
       });
-      app.log.info({ savedPath, size: (await fs.promises.stat(savedPath)).size }, "saved");
 
       const timbreTags = getAllTags()
         .filter((t) => t.category === "timbre")
@@ -63,13 +60,11 @@ export default async function analyzeRoutes(app: FastifyInstance) {
         });
       }
 
-      const voices = getAllVoices();
-      const scores = matchAll(result.features, voices);
-      const sub = upsertSubmission(clientId, savedPath, result.features, scores);
+      // 落库：只记录特征，不计算 Jaccard（前端来做）
+      const sub = upsertSubmission(clientId, savedPath, result.features, []);
 
       return {
         features: result.features,
-        scores,
         text_score: result.text_score,
         submission_id: sub.id,
       };

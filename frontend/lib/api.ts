@@ -1,3 +1,7 @@
+import type { Voice, ScoreEntry } from "./jaccard";
+
+export { type Voice, type ScoreEntry };
+
 export const API_BASE: string =
   (typeof process !== "undefined" && process.env.NEXT_PUBLIC_API_BASE) ||
   "http://127.0.0.1:8000";
@@ -25,27 +29,11 @@ export function getOrCreateClientId(): string {
   return id;
 }
 
-export interface Voice {
+export interface TagItem {
   id: number;
-  name_cn: string;
-  name_en: string;
-  avatar_url: string | null;
-  features: string[];
-}
-
-export interface ScoreEntry {
-  role_id: number;
-  name_cn: string;
-  name_en: string;
-  jaccard: number;
-  intersection: string[];
-  union: string[];
-}
-
-export interface AnalyzeResult {
-  features: string[];
-  scores: ScoreEntry[];
-  text_score?: number;
+  tag: string;
+  category: "loudness" | "pitch" | "timbre";
+  usage_count: number;
 }
 
 async function handle<T>(res: Response): Promise<T> {
@@ -74,16 +62,15 @@ export async function getVoices(): Promise<Voice[]> {
   return handle<Voice[]>(r);
 }
 
-export interface TagItem {
-  id: number;
-  tag: string;
-  category: "loudness" | "pitch" | "timbre";
-  usage_count: number;
-}
-
 export async function getTags(): Promise<TagItem[]> {
   const r = await fetch(`${API_BASE}/api/tags`);
   return handle<TagItem[]>(r);
+}
+
+// 分析结果：后端只返回特征标签，Jaccard 由前端本地计算
+export interface AnalyzeResult {
+  features: string[];
+  text_score?: number;
 }
 
 export async function analyze(blob: Blob, clientId: string): Promise<AnalyzeResult> {
