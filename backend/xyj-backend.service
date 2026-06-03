@@ -1,0 +1,15 @@
+[Unit]
+Description=Xiyouji Voice Match Backend
+After=network.target
+
+[Service]
+Type=simple
+User=www-data
+WorkingDirectory=/home/ubuntu/xyj-voice-match/backend
+Environment="NODE_ENV=production"
+ExecStart=/usr/bin/node /home/ubuntu/xyj-voice-match/backend/dist/index.js
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
