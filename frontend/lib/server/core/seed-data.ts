@@ -1,5 +1,5 @@
 // 预置数据：词表 + 7 角色 + 参考文本
-import type { Category, Voice } from "./types.js";
+import type { Category, Voice } from "./types";
 
 export const REFERENCE_TEXT = "春日的风拂过山岗，桃花瓣轻轻落在溪水里，远处传来几声鸟鸣。";
 

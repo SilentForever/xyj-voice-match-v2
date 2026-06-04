@@ -1,8 +1,8 @@
-// 推理门面（Vercel 适配版：直接处理 Buffer，不写文件）
-import { config } from "../core/config.js";
-import { decodeWav } from "./wav.js";
-import { extractFromWavBuffer, isSilent } from "./features.js";
-import { mapFeatures } from "./tag-mapping.js";
+// 推理门面
+import { config } from "../core/config";
+import { decodeWav } from "./wav";
+import { extractFromWavBuffer, isSilent } from "./features";
+import { mapFeatures } from "./tag-mapping";
 
 export type AnalyzeOutcome =
   | { ok: true; features: string[]; text_score: number }
@@ -23,7 +23,7 @@ export function analyzeWavBuffer(
     return { ok: false, error: "silent", message: "录音太安静" };
   }
   const feats = extractFromWavBuffer(wavBuf);
-  const textScore = config.inferenceBackend === "real" ? 1.0 : 1.0; // mock 模式跳过文本校验
+  const textScore = 1.0; // mock 模式跳过文本校验
   if (config.inferenceBackend === "real" && textScore < config.textMatchThreshold) {
     return { ok: false, error: "text_mismatch", message: "和参考文本不太一样", text_score: textScore };
   }

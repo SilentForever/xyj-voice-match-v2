@@ -1,6 +1,6 @@
-// 声学特征（纯 JS，Node 18+ 兼容）
-import { decodeWav, type DecodedAudio } from "./wav.js";
-import { config } from "../core/config.js";
+// 声学特征提取
+import { decodeWav, type DecodedAudio } from "./wav";
+import { config } from "../core/config";
 
 export interface Features {
   rms: number;

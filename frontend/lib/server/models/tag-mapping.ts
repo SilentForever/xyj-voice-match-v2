@@ -1,5 +1,5 @@
-// 声学特征 → 6 维音色标签
-import type { Features } from "./features.js";
+// 特征 → 6 维音色标签
+import type { Features } from "./features";
 
 const LOUDNESS_BINS: [number, string][] = [
   [0.08, "响度大"],

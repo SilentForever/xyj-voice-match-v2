@@ -1,18 +1,11 @@
-// 极简 WAV 解码（仅支持 16-bit PCM + 32-bit float）
-// Vercel 适配：接受 Buffer 而非文件路径
+// 极简 WAV 解码
 export interface DecodedAudio {
-  samples: Float32Array; // mono, [-1, 1]
+  samples: Float32Array;
   sampleRate: number;
 }
 
 function readFourCC(buf: Buffer, off: number): string {
   return buf.toString("ascii", off, off + 4);
-}
-function readUint32LE(buf: Buffer, off: number): number {
-  return buf.readUInt32LE(off);
-}
-function readUint16LE(buf: Buffer, off: number): number {
-  return buf.readUInt16LE(off);
 }
 
 export function decodeWav(buf: Buffer): DecodedAudio {
@@ -27,13 +20,13 @@ export function decodeWav(buf: Buffer): DecodedAudio {
 
   while (off + 8 <= buf.length) {
     const id = readFourCC(buf, off);
-    const size = readUint32LE(buf, off + 4);
+    const size = buf.readUInt32LE(off + 4);
     const payloadOff = off + 8;
     if (id === "fmt ") {
-      const audioFormat = readUint16LE(buf, payloadOff);
-      const channels = readUint16LE(buf, payloadOff + 2);
-      const sampleRate = readUint32LE(buf, payloadOff + 4);
-      const bitsPerSample = readUint16LE(buf, payloadOff + 14);
+      const audioFormat = buf.readUInt16LE(payloadOff);
+      const channels = buf.readUInt16LE(payloadOff + 2);
+      const sampleRate = buf.readUInt32LE(payloadOff + 4);
+      const bitsPerSample = buf.readUInt16LE(payloadOff + 14);
       fmt = { channels, sampleRate, bitsPerSample, audioFormat };
       off = payloadOff + size + (size % 2);
     } else if (id === "data") {

@@ -1,9 +1,6 @@
-// Vercel 友好的内存数据层（无 SQLite）
-// 预置 28 词 + 7 角色，每次冷启动重新初始化
-// 教学演示足够；admin 改动只对当前实例生效（用户知情）
-
-import { PRESET_TAGS, PRESET_VOICES } from "./seed-data.js";
-import type { Category, ScoreEntry, Submission, Tag, Voice } from "./types.js";
+// 内存数据层（Vercel 友好）
+import { PRESET_TAGS, PRESET_VOICES } from "./seed-data";
+import type { Category, ScoreEntry, Submission, Tag, Voice } from "./types";
 
 let tagIdSeq = 1;
 let voiceIdSeq = 1;
@@ -24,7 +21,7 @@ const voices: Voice[] = PRESET_VOICES.map((v) => ({
 
 const submissions: Submission[] = [];
 
-// ---------- Tag ----------
+// Tag
 export function getAllTags(): Tag[] {
   return [...tags].sort((a, b) => a.category.localeCompare(b.category) || a.id - b.id);
 }
@@ -46,7 +43,7 @@ export function bumpTagUsage(tagNames: string[], delta: number): void {
   }
 }
 
-// ---------- Voice ----------
+// Voice
 export function getAllVoices(): Voice[] {
   return [...voices].sort((a, b) => a.id - b.id);
 }
@@ -80,7 +77,7 @@ export function deleteVoiceFull(id: number): boolean {
   return true;
 }
 
-// ---------- Submission ----------
+// Submission
 export function upsertSubmission(
   clientUuid: string,
   features: string[],
