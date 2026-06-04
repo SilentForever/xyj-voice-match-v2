@@ -1,7 +1,5 @@
 // app/api/[...path]/route.ts
 // 通用 API 代理：Vercel → 腾讯云后端
-// 这样浏览器看到的是 HTTPS（同源），Vercel 服务端再走 HTTP 拉数据，避开 Mixed Content 限制
-// 也不受 Vercel rewrite 跨网连接不稳的影响
 
 const BACKEND_URL = process.env.BACKEND_URL || "http://49.235.112.72:8000";
 
@@ -15,15 +13,28 @@ const ALLOWED_REQUEST_HEADERS = [
   "cookie",
 ];
 
+const PASSTHROUGH_RESPONSE_HEADERS = [
+  "content-type",
+  "cache-control",
+  "x-ratelimit-remaining",
+  "x-ratelimit-reset",
+  "etag",
+];
+
 async function proxy(
   request: Request,
   ctx: { params: { path: string[] } },
 ): Promise<Response> {
-  const path = ctx.params.path.join("/");
+  // 诊断日志（Vercel → Project → Logs 能看到）
+  console.log("[proxy] hit:", request.method, request.url);
+
+  const path = (ctx.params?.path ?? []).join("/");
   const incoming = new URL(request.url);
   const target = `${BACKEND_URL}/api/${path}${incoming.search}`;
 
-  // 过滤请求头，避免把 host 等敏感头转给后端
+  console.log("[proxy] forwarding to:", target);
+
+  // 过滤请求头
   const headers = new Headers();
   for (const [k, v] of request.headers.entries()) {
     if (ALLOWED_REQUEST_HEADERS.includes(k.toLowerCase())) {
@@ -34,33 +45,28 @@ async function proxy(
   const init: RequestInit = {
     method: request.method,
     headers,
-    // Node.js fetch 转发流式 body 需要 duplex
-    // @ts-expect-error - duplex 在 lib.dom.d.ts 还没标准化
-    duplex: "half",
   };
 
-  if (request.method !== "GET" && request.method !== "HEAD") {
+  if (request.method !== "GET" && request.method !== "HEAD" && request.body) {
     init.body = request.body;
+    // Node.js fetch 转发流式 body 需要 duplex
+    (init as any).duplex = "half";
   }
 
+  const start = Date.now();
   try {
     const res = await fetch(target, init);
+    const elapsed = Date.now() - start;
+    console.log("[proxy] backend responded:", res.status, `in ${elapsed}ms`);
 
-    // 透传后端响应头，加上 CORS 兜底
     const outHeaders = new Headers();
-    const passthrough = [
-      "content-type",
-      "cache-control",
-      "x-ratelimit-remaining",
-      "x-ratelimit-reset",
-      "etag",
-    ];
     for (const [k, v] of res.headers.entries()) {
-      if (passthrough.includes(k.toLowerCase())) {
+      if (PASSTHROUGH_RESPONSE_HEADERS.includes(k.toLowerCase())) {
         outHeaders.set(k, v);
       }
     }
     outHeaders.set("Access-Control-Allow-Origin", "*");
+    outHeaders.set("X-Proxy-Elapsed-Ms", String(elapsed));
 
     return new Response(res.body, {
       status: res.status,
@@ -68,12 +74,17 @@ async function proxy(
       headers: outHeaders,
     });
   } catch (err) {
+    const elapsed = Date.now() - start;
+    const message = err instanceof Error ? err.message : String(err);
+    console.error("[proxy] fetch error after", elapsed, "ms:", message);
+
     return new Response(
       JSON.stringify({
         detail: {
           code: "proxy_error",
-          message: err instanceof Error ? err.message : String(err),
+          message,
           target,
+          elapsed_ms: elapsed,
         },
       }),
       {
