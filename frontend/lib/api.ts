@@ -3,8 +3,9 @@ import type { Voice, ScoreEntry } from "./jaccard";
 export { type Voice, type ScoreEntry };
 
 export const API_BASE: string =
-  (typeof process !== "undefined" && process.env.NEXT_PUBLIC_API_BASE) ||
-  "http://127.0.0.1:8000";
+  (typeof process !== "undefined" && process.env.NEXT_PUBLIC_API_BASE !== undefined
+    ? process.env.NEXT_PUBLIC_API_BASE
+    : "");
 
 export const ADMIN_USER: string =
   (typeof process !== "undefined" && process.env.NEXT_PUBLIC_ADMIN_USER) ||

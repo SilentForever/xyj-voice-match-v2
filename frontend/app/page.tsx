@@ -1,24 +1,42 @@
 "use client";
 import { useEffect, useState } from "react";
 import { analyze, getOrCreateClientId, getReferenceText, getVoices } from "@/lib/api";
+import { blobToWav } from "@/lib/wav-encoder";
+import { withConcurrency } from "@/lib/concurrency";
 import { matchAll } from "@/lib/jaccard";
 import type { ScoreEntry } from "@/lib/jaccard";
 import Recorder from "@/components/Recorder";
 import RoleCard from "@/components/RoleCard";
 
-type Phase = "idle" | "ready" | "recording" | "uploading" | "analyzing" | "done" | "error";
+type Phase = "idle" | "ready" | "recording" | "converting" | "uploading" | "analyzing" | "done" | "error";
 
-const REC_MS = 5000;
+const REC_MS = 10000; // 10s 录音
 
 export default function Home() {
   const [phase, setPhase] = useState<Phase>("ready");
-  const [text, setText] = useState<string>("");
+  const [text, setText] = useState<string>("（加载中...）");
+  const [textLoaded, setTextLoaded] = useState(false);
   const [error, setError] = useState<string>("");
   const [features, setFeatures] = useState<string[]>([]);
   const [scores, setScores] = useState<ScoreEntry[]>([]);
 
+  // 页面加载就拉参考文本
   useEffect(() => {
-    getReferenceText().then(setText).catch(() => setText("（无法加载参考文本）"));
+    let cancelled = false;
+    getReferenceText()
+      .then((t) => {
+        if (!cancelled) {
+          setText(t);
+          setTextLoaded(true);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setText("（无法加载参考文本）");
+          setTextLoaded(true);
+        }
+      });
+    return () => { cancelled = true; };
   }, []);
 
   async function onStart() {
@@ -29,15 +47,19 @@ export default function Home() {
   }
 
   async function onRecorded(blob: Blob) {
-    setPhase("uploading");
-    setPhase("analyzing");
+    const cid = getOrCreateClientId();
+    setPhase("converting");
     try {
-      const cid = getOrCreateClientId();
-      // 1. 发给后端，只获取 6 维特征标签
-      const r = await analyze(blob, cid);
+      // 1. 浏览器端 webm → 16kHz mono WAV（避免依赖 ffmpeg）
+      const wav = await blobToWav(blob);
+
+      // 2. 并发受控的提交（最多 3 路并发 + 8 路排队）
+      setPhase("uploading");
+      setPhase("analyzing");
+      const r = await withConcurrency(() => analyze(wav.blob, cid, "recording.wav"));
       setFeatures(r.features);
 
-      // 2. 前端本地获取所有角色特征，自己算 Jaccard
+      // 3. 前端本地获取所有角色特征，自己算 Jaccard
       const voices = await getVoices();
       const ranked = matchAll(r.features, voices);
       setScores(ranked);
@@ -50,6 +72,8 @@ export default function Home() {
         text_mismatch: "和参考文本不太一样，请按文本朗读。",
         rate_limited: "60 秒内已提交过，请稍候。",
         no_client_id: "客户端未就绪，请刷新重试。",
+        bad_format: "音频格式错误，请重试。",
+        server_busy: "当前提交人数过多，请稍候 30 秒再试。",
       };
       setError(map[code] || `请求失败：${code}`);
       setPhase("error");
@@ -84,15 +108,20 @@ export default function Home() {
         <div className="flex items-center gap-2 mb-2">
           <span className="seal text-xs">第一步</span>
           <span className="font-seal text-ink/70 text-sm">请开金口，念出下面这段话</span>
+          {!textLoaded && (
+            <span className="ml-auto text-xs text-ink/40 font-seal">加载中…</span>
+          )}
         </div>
-        <p className="font-serif text-lg sm:text-xl text-ink leading-loose">{text}</p>
+        <p className="font-serif text-lg sm:text-xl text-ink leading-loose min-h-[3.5rem]">
+          {text}
+        </p>
       </section>
 
       {/* 录音区 */}
       <section className="bg-rice/70 border border-vermilion/30 rounded-xl p-4 sm:p-6 mb-6 shadow-sm">
         <div className="flex items-center gap-2 mb-3">
           <span className="seal text-xs">第二步</span>
-          <span className="font-seal text-ink/70 text-sm">按下开始 · 朗读 5 秒</span>
+          <span className="font-seal text-ink/70 text-sm">按下开始 · 朗读 {REC_MS / 1000} 秒</span>
         </div>
 
         {phase === "ready" && (
@@ -106,15 +135,22 @@ export default function Home() {
           </div>
         )}
 
-        {(phase === "recording" || phase === "uploading" || phase === "analyzing") && (
-          <Recorder active={phase === "recording"} durationMs={REC_MS} onDone={onRecorded} onError={(m) => { setError(m); setPhase("error"); }} />
-        )}
-
-        {phase === "analyzing" && (
-          <div className="flex flex-col items-center mt-4 gap-2">
-            <div className="w-10 h-10 rounded-full border-4 border-gold border-t-vermilion animate-spin-slow" />
-            <div className="text-vermilion font-seal">AI 鉴声中…</div>
-          </div>
+        {(phase === "recording" || phase === "uploading" || phase === "analyzing" || phase === "converting") && (
+          <>
+            <Recorder active={phase === "recording"} durationMs={REC_MS} onDone={onRecorded} onError={(m) => { setError(m); setPhase("error"); }} />
+            {phase === "converting" && (
+              <div className="flex flex-col items-center mt-4 gap-2">
+                <div className="w-10 h-10 rounded-full border-4 border-gold border-t-vermilion animate-spin-slow" />
+                <div className="text-vermilion font-seal">正在转码音频…</div>
+              </div>
+            )}
+            {phase === "analyzing" && (
+              <div className="flex flex-col items-center mt-4 gap-2">
+                <div className="w-10 h-10 rounded-full border-4 border-gold border-t-vermilion animate-spin-slow" />
+                <div className="text-vermilion font-seal">AI 鉴声中…</div>
+              </div>
+            )}
+          </>
         )}
 
         {phase === "done" && (
