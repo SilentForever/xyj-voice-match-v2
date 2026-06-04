@@ -1,6 +1,11 @@
 // app/api/[...path]/route.ts
 // 通用 API 代理：Vercel → 腾讯云后端
 
+// 强制函数跑在香港节点，离中国服务器近（避免跨境 RST/超时）
+export const preferredRegion = "hkg1";
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
 const BACKEND_URL = process.env.BACKEND_URL || "http://49.235.112.72:8000";
 
 const ALLOWED_REQUEST_HEADERS = [
