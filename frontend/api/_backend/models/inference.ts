@@ -1,6 +1,7 @@
 // 推理门面（Vercel 适配版：直接处理 Buffer，不写文件）
 import { config } from "../core/config.js";
-import { extractFromWavBuffer, isSilent, decodeWav } from "./wav.js";
+import { decodeWav } from "./wav.js";
+import { extractFromWavBuffer, isSilent } from "./features.js";
 import { mapFeatures } from "./tag-mapping.js";
 
 export type AnalyzeOutcome =

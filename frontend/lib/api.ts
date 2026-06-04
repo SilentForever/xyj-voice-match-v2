@@ -74,9 +74,9 @@ export interface AnalyzeResult {
   text_score?: number;
 }
 
-export async function analyze(blob: Blob, clientId: string): Promise<AnalyzeResult> {
+export async function analyze(blob: Blob, clientId: string, filename = "recording.wav"): Promise<AnalyzeResult> {
   const form = new FormData();
-  form.append("audio", blob, "recording.webm");
+  form.append("audio", blob, filename);
   const r = await fetch(`${API_BASE}/api/analyze`, {
     method: "POST",
     headers: { "X-Client-Id": clientId },
