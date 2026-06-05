@@ -93,10 +93,19 @@ export default function Home() {
       <img src="/clouds.svg" alt="" className="pointer-events-none fixed inset-x-0 bottom-0 w-full opacity-90" />
 
       {/* 卷轴标题 */}
-      <div className="relative h-32 sm:h-40 mb-8">
-        <img src="/scroll.svg" alt="" className="absolute inset-0 w-full h-full animate-scroll-unfurl" />
-        <div className="absolute inset-0 flex flex-col items-center justify-center">
-          <h1 className="font-brush text-3xl sm:text-5xl text-vermilion tracking-widest">
+      <div className="relative h-32 sm:h-40 mb-8 flex items-center justify-center">
+        {/* 卷轴素材：WebP 格式 + 从中间向两端展开动画 */}
+        <img
+          src="/scroll.webp"
+          alt=""
+          className="absolute inset-0 w-full h-full object-contain animate-scroll-unfurl"
+        />
+        {/* 标题文字：等卷轴基本展开后再淡入（延迟 500ms） */}
+        <div
+          className="relative z-10 flex flex-col items-center justify-center px-16 sm:px-24"
+          style={{ animation: "fade-in 600ms ease-out 500ms both" }}
+        >
+          <h1 className="font-brush text-3xl sm:text-5xl text-vermilion tracking-widest drop-shadow-sm">
             声临其境 · 西游记
           </h1>
           <p className="font-seal text-ink/70 text-sm sm:text-base mt-1">开口即知 · 谁是你命中角色</p>

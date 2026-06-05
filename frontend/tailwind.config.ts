@@ -17,9 +17,11 @@ const config: Config = {
         seal: ['"ZCOOL XiaoWei"', '"Noto Serif SC"', "serif"],
       },
       keyframes: {
+        // 卷轴：从正中间向左右两端展开（transformOrigin: center）
         "scroll-unfurl": {
-          "0%": { transform: "scaleX(0)", transformOrigin: "left" },
-          "100%": { transform: "scaleX(1)", transformOrigin: "left" },
+          "0%": { transform: "scaleX(0)", transformOrigin: "center", opacity: "0" },
+          "40%": { opacity: "1" },
+          "100%": { transform: "scaleX(1)", transformOrigin: "center", opacity: "1" },
         },
         "pulse-soft": {
           "0%, 100%": { opacity: "0.7" },
@@ -35,7 +37,7 @@ const config: Config = {
         },
       },
       animation: {
-        "scroll-unfurl": "scroll-unfurl 800ms ease-out forwards",
+        "scroll-unfurl": "scroll-unfurl 1100ms cubic-bezier(0.22, 1, 0.36, 1) forwards",
         "pulse-soft": "pulse-soft 1.6s ease-in-out infinite",
         "spin-slow": "spin-slow 2.4s linear infinite",
         "fade-up": "fade-up 600ms ease-out forwards",
