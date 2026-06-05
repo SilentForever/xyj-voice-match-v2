@@ -20,7 +20,7 @@ export default function Home() {
   const [features, setFeatures] = useState<string[]>([]);
   const [scores, setScores] = useState<ScoreEntry[]>([]);
 
-  // 页面加载就拉参考文本
+  // 页面加载就拉参考文本 + 预加载所有角色头像（避免卡片出现时头像慢一拍）
   useEffect(() => {
     let cancelled = false;
     getReferenceText()
@@ -36,6 +36,26 @@ export default function Home() {
           setTextLoaded(true);
         }
       });
+
+    // 7 个角色头像一次性预热到浏览器缓存
+    const AVATAR_URLS = [
+      "/avatars/wukong.webp",
+      "/avatars/tangseng.webp",
+      "/avatars/bajie.webp",
+      "/avatars/shaseng.webp",
+      "/avatars/yuhuangdadi.webp",
+      "/avatars/guanyin.webp",
+      "/avatars/nezha.webp",
+    ];
+    AVATAR_URLS.forEach((src) => {
+      const img = new Image();
+      img.decoding = "async";
+      // fetchpriority 是相对优先级 hint，告诉浏览器这是高优先级
+      // （type assertion: 部分 TS lib 尚未包含此字段）
+      (img as any).fetchPriority = "high";
+      img.src = src;
+    });
+
     return () => { cancelled = true; };
   }, []);
 
