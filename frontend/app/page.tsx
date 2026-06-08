@@ -24,7 +24,7 @@ export default function Home() {
   // 复制声音特征为课堂备用格式：[响度小，音调极高，音色略带鼻音，...]
   async function copyFeatures() {
     if (features.length === 0) return;
-    const payload = `[${features.join("，")}]`;
+    const payload = `Me=[${features.map((f) => `"${f}"`).join(", ")}]`;
     try {
       if (navigator.clipboard?.writeText) {
         await navigator.clipboard.writeText(payload);
@@ -256,10 +256,6 @@ export default function Home() {
               ))}
             </div>
 
-            <div className="flex items-center gap-2 mb-3">
-              <span className="seal text-xs">第四步</span>
-              <span className="font-seal text-ink/70 text-sm">最匹配的角色</span>
-            </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {scores.slice(0, 4).map((s, i) => (
                 <RoleCard key={s.role_id} entry={s} rank={i + 1} total={scores.length} top={i === 0} />
