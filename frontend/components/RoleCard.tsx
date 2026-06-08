@@ -24,6 +24,7 @@ const AVATAR_MAP: Record<string, string> = {
   "玉皇大帝": "yuhuangdadi",
   "观音": "guanyin",
   "哪吒": "nezha",
+  "女儿国国王": "nverguoguowang",
 };
 
 // 根据相似度区间挑选评语（不展示具体百分比）

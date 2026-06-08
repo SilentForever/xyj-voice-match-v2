@@ -72,6 +72,7 @@ export default function Home() {
       "/avatars/yuhuangdadi.webp",
       "/avatars/guanyin.webp",
       "/avatars/nezha.webp",
+      "/avatars/nverguoguowang.webp",
     ];
     AVATAR_URLS.forEach((src) => {
       const img = new Image();

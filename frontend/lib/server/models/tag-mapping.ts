@@ -47,6 +47,7 @@ const TIMBRE_BIAS: Record<string, ["zcr" | "centroid" | "mfcc2", number]> = {
   "音色空灵": ["centroid", 2300],
   "音色舒缓平和": ["zcr", 0.025],
   "音色稚嫩": ["centroid", 2700],
+  "音色温婉": ["centroid", 1600],
 };
 
 function scoreTag(tag: string, f: Features): number {
