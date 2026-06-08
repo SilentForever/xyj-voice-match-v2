@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { analyze, getOrCreateClientId, getReferenceText, getVoices } from "@/lib/api";
+import { analyze, getOrCreateClientId, getVoices } from "@/lib/api";
 import { blobToWav } from "@/lib/wav-encoder";
 import { withConcurrency } from "@/lib/concurrency";
 import { matchAll } from "@/lib/jaccard";
@@ -14,12 +14,13 @@ const REC_MS = 10000; // 10s 录音
 
 export default function Home() {
   const [phase, setPhase] = useState<Phase>("ready");
-  const [text, setText] = useState<string>("（加载中...）");
-  const [textLoaded, setTextLoaded] = useState(false);
   const [error, setError] = useState<string>("");
   const [features, setFeatures] = useState<string[]>([]);
   const [scores, setScores] = useState<ScoreEntry[]>([]);
   const [copied, setCopied] = useState(false);
+
+  // 参考文本硬编码，避免网络问题导致加载失败
+  const REF_TEXT = "你挑着担，我牵着马，迎来日出送走晚霞";
 
   // 复制声音特征为课堂备用格式：[响度小，音调极高，音色略带鼻音，...]
   async function copyFeatures() {
@@ -46,24 +47,9 @@ export default function Home() {
     }
   }
 
-  // 页面加载就拉参考文本 + 预加载所有角色头像（避免卡片出现时头像慢一拍）
+  // 页面加载即预加载所有角色头像（避免卡片出现时头像慢一拍）
   useEffect(() => {
-    let cancelled = false;
-    getReferenceText()
-      .then((t) => {
-        if (!cancelled) {
-          setText(t);
-          setTextLoaded(true);
-        }
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setText("（无法加载参考文本）");
-          setTextLoaded(true);
-        }
-      });
-
-    // 7 个角色头像一次性预热到浏览器缓存
+    // 8 个角色头像一次性预热到浏览器缓存
     const AVATAR_URLS = [
       "/avatars/wukong.webp",
       "/avatars/tangseng.webp",
@@ -77,13 +63,9 @@ export default function Home() {
     AVATAR_URLS.forEach((src) => {
       const img = new Image();
       img.decoding = "async";
-      // fetchpriority 是相对优先级 hint，告诉浏览器这是高优先级
-      // （type assertion: 部分 TS lib 尚未包含此字段）
       (img as any).fetchPriority = "high";
       img.src = src;
     });
-
-    return () => { cancelled = true; };
   }, []);
 
   async function onStart() {
@@ -164,12 +146,9 @@ export default function Home() {
         <div className="flex items-center gap-2 mb-2">
           <span className="seal text-xs">第一步</span>
           <span className="font-seal text-ink/70 text-sm">请开金口，念出下面这段话</span>
-          {!textLoaded && (
-            <span className="ml-auto text-xs text-ink/40 font-seal">加载中…</span>
-          )}
         </div>
         <p className="font-serif text-lg sm:text-xl text-ink leading-loose min-h-[3.5rem]">
-          {text}
+          {REF_TEXT}
         </p>
       </section>
 
