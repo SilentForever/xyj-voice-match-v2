@@ -1,12 +1,9 @@
 "use client";
 import { useEffect, useState } from "react";
-import { analyze, getOrCreateClientId, getVoices } from "@/lib/api";
+import { analyze, getOrCreateClientId } from "@/lib/api";
 import { blobToWav } from "@/lib/wav-encoder";
 import { withConcurrency } from "@/lib/concurrency";
-import { matchAll } from "@/lib/jaccard";
-import type { ScoreEntry } from "@/lib/jaccard";
 import Recorder from "@/components/Recorder";
-import RoleCard from "@/components/RoleCard";
 
 type Phase = "idle" | "ready" | "recording" | "converting" | "uploading" | "analyzing" | "done" | "error";
 
@@ -16,7 +13,6 @@ export default function Home() {
   const [phase, setPhase] = useState<Phase>("ready");
   const [error, setError] = useState<string>("");
   const [features, setFeatures] = useState<string[]>([]);
-  const [scores, setScores] = useState<ScoreEntry[]>([]);
   const [copied, setCopied] = useState(false);
 
   // 参考文本硬编码，避免网络问题导致加载失败
@@ -71,7 +67,6 @@ export default function Home() {
   async function onStart() {
     setError("");
     setFeatures([]);
-    setScores([]);
     setPhase("recording");
   }
 
@@ -87,11 +82,6 @@ export default function Home() {
       setPhase("analyzing");
       const r = await withConcurrency(() => analyze(wav.blob, cid, "recording.wav"));
       setFeatures(r.features);
-
-      // 3. 前端本地获取所有角色特征，自己算 Jaccard
-      const voices = await getVoices();
-      const ranked = matchAll(r.features, voices);
-      setScores(ranked);
 
       setPhase("done");
     } catch (e: any) {
@@ -111,7 +101,6 @@ export default function Home() {
 
   function onRetry() {
     setFeatures([]);
-    setScores([]);
     setError("");
     setPhase("ready");
   }
@@ -232,12 +221,6 @@ export default function Home() {
                 >
                   {f}
                 </span>
-              ))}
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {scores.slice(0, 4).map((s, i) => (
-                <RoleCard key={s.role_id} entry={s} rank={i + 1} total={scores.length} top={i === 0} />
               ))}
             </div>
 
